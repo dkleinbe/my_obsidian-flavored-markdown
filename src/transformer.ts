@@ -170,6 +170,7 @@ export interface ObsidianFlavoredMarkdownOptions {
   enableVideoEmbed: boolean;
   enableCheckbox: boolean;
   enableObsidianUri: boolean;
+  enableSvgAsObject: boolean;
   /**
    * Embed a note, canvas or base written as a Markdown image (`![](note.md)`, `![](note)`,
    * `![alt](board.canvas)`) as Obsidian does: the same transclusion as `![[note]]`, instead of a
@@ -215,6 +216,7 @@ const defaultOptions: ObsidianFlavoredMarkdownOptions = {
   blockWrappers: true,
   foldHeadings: false,
   foldLists: false,
+  enableSvgAsObject: true,
 };
 
 const calloutMapping = {
@@ -631,6 +633,15 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                   if (attachment && !hasAttachment(url)) {
                     const alias_ = wikilinkImageEmbedRegex.exec(alias ?? "")?.groups?.alt;
                     replacement = missingAttachment(fp, alias_ || fp);
+                  } else if (opts.enableSvgAsObject && ext === ".svg") { // old way to deal with svg's
+                    const match = wikilinkImageEmbedRegex.exec(alias ?? "");
+                    const alt = match?.groups?.alt ?? "";
+                    const width = match?.groups?.width ?? "auto";
+                    const height = match?.groups?.height ?? "auto";
+                    replacement = {
+                      type: "html",
+                      value: `<object data="${escapeAttribute(url)}" type="image/svg+xml" width="${width}" height="${height}" aria-label="${escapeAttribute(alt)}"></object>`,
+                    };
                   } else if (imageExtensions.includes(ext)) {
                     const match = wikilinkImageEmbedRegex.exec(alias ?? "");
                     // As in Obsidian: the alias, or the path as written when the alias is empty or
@@ -654,15 +665,6 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                       },
                     };
                     replacement = imageEmbed(imageNode, fp);
-                  } else if (ext === ".svg") {
-                    const match = wikilinkImageEmbedRegex.exec(alias ?? "");
-                    const alt = match?.groups?.alt ?? "";
-                    const width = match?.groups?.width ?? "auto";
-                    const height = match?.groups?.height ?? "auto";
-                    replacement = {
-                      type: "html",
-                      value: `<object data="${escapeAttribute(url)}" type="image/svg+xml" width="${width}" height="${height}" aria-label="${escapeAttribute(alt)}"></object>`,
-                    };
                   } else if (
                     [
                       ".mp4",

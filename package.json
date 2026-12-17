@@ -94,8 +94,8 @@
     "npm": ">=10.9.2"
   },
   "quartz": {
-    "name": "obsidian-flavored-markdown",
-    "displayName": "Obsidian Flavored Markdown",
+    "name": "my-obsidian-flavored-markdown",
+    "displayName": "My Obsidian Flavored Markdown",
     "category": "transformer",
     "version": "1.0.0",
     "quartzVersion": ">=5.1.0",
@@ -118,6 +118,7 @@
       "enableVideoEmbed": true,
       "enableCheckbox": false,
       "enableObsidianUri": true,
+      "enableSvgAsObject": true,
       "markdownEmbeds": true,
       "blockWrappers": true,
       "foldHeadings": false,

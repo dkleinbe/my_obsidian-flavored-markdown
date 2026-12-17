@@ -12,9 +12,6 @@ Both renderers are only loaded on pages with a Mermaid fence. On Quartz 5.1+ Pel
 npx quartz plugin add @quartz-community/obsidian-flavored-markdown
 ```
 
-## Dev
-
-npx quartz build --serve --port 3001 --wsPort 3002
 
 ## Usage
 
