@@ -61,7 +61,8 @@ import {
 } from "./util/surplus-footnotes";
 import { withoutMathSyntax } from "./util/math-syntax";
 import { removeWikilinkMarkers, wikilinkData, WIKILINK_ATTRIBUTE } from "./util/wikilink-marker";
-
+import { DomParser } from "@thednp/domparser/dom-parser";
+import type { DOMNode } from "@thednp/domparser";
 export type DiagramRenderer = "mermaid" | "pele";
 
 /**
@@ -135,6 +136,63 @@ function peleDistribution(): { dir: string; cdn: string } {
   };
 }
 
+
+/**
+ * Fixes SVG elements for XML serialization by ensuring that style tags are not self-closed.
+ * This is necessary because XMLSerializer tends to self-close empty style tags, which can cause issues.
+ *
+ * @param svgElement - The SVG element to fix.
+ */
+function fixSvgForXmlSerializer(svgElement: DOMNode): void {
+	// Insert a comment in the style tags to prevent XMLSerializer from self-closing it during serialization.
+	const styles = svgElement.getElementsByTagName("style");
+
+	if (styles.length > 0) {
+		for (let i = 0; i < styles.length; i++) {
+			const style = styles[i];
+			if (!style) {
+				continue;
+			}
+
+			if (!style.textContent?.trim()) {
+				style.textContent = "/**/";
+			}
+		}
+	}
+}
+//const Parser =  new jsdom.JSDOM().window.DOMParser;
+function setSvgWidth(svgText: string, size: string): string {
+  
+  const { root: svgDoc } = DomParser().parseFromString(svgText);
+  const svgElement = svgDoc.getElementsByTagName("svg")[0];
+
+  // set max-width attribute to size to enable resizing
+  svgElement?.setAttribute(
+    "style",
+    "max-width: " + size + (Number.isInteger(size) ? "px;" : ";") + " height: auto;",
+  );
+  svgElement?.removeAttribute("width");
+  // remove height attribute to keep aspect ratio
+  svgElement?.removeAttribute("height");
+
+  fixSvgForXmlSerializer(svgElement!);
+  return svgElement!.outerHTML;
+}
+
+function removeSvgSize(svgText: string) {
+
+  const { root: svgDoc } = DomParser().parseFromString(svgText);
+  const svgElement = svgDoc.getElementsByTagName("svg")[0];
+
+  // remove width attribute
+  svgElement?.removeAttribute("width");
+  // remove height attribute to keep aspect ratio
+  svgElement?.removeAttribute("height");
+
+  fixSvgForXmlSerializer(svgElement!);
+  return svgElement!.outerHTML;
+
+}
 export interface ObsidianFlavoredMarkdownOptions {
   /**
    * How remark-obsidian parses Markdown. `legacy` (default) parses as Obsidian does (its
@@ -638,10 +696,26 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                     const alt = match?.groups?.alt ?? "";
                     const width = match?.groups?.width ?? "auto";
                     const height = match?.groups?.height ?? "auto";
+                    // Read svg file
+                    const filePath = ctx.argv.directory + '/' + fp
+                    let svgText = fs.readFileSync(filePath, "utf8");
+                    console.log(filePath);
+                    console.log(svgText);
+                    if (svgText && width) {
+							        svgText = setSvgWidth(svgText, width);
+						        } else {
+							        svgText = removeSvgSize(svgText);
+						        }
+                    replacement = {
+                      type: "html",
+                      value: svgText
+                    };
+                    /*
                     replacement = {
                       type: "html",
                       value: `<object data="${escapeAttribute(url)}" type="image/svg+xml" width="${width}" height="${height}" aria-label="${escapeAttribute(alt)}"></object>`,
                     };
+                    */
                   } else if (imageExtensions.includes(ext)) {
                     const match = wikilinkImageEmbedRegex.exec(alias ?? "");
                     // As in Obsidian: the alias, or the path as written when the alias is empty or
