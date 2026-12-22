@@ -12,7 +12,7 @@ import type {
   Definition,
   Link,
 } from "mdast";
-import type { Node } from "unist";
+import type { Node, Parent as UnistParent } from "unist";
 import type { Element as HastElement } from "hast";
 import type { PluggableList } from "unified";
 import type {
@@ -63,6 +63,8 @@ import { withoutMathSyntax } from "./util/math-syntax";
 import { removeWikilinkMarkers, wikilinkData, WIKILINK_ATTRIBUTE } from "./util/wikilink-marker";
 import { DomParser } from "@thednp/domparser/dom-parser";
 import type { DOMNode } from "@thednp/domparser";
+import { deflate } from "pako";
+
 export type DiagramRenderer = "mermaid" | "pele";
 
 /**
@@ -191,8 +193,45 @@ function removeSvgSize(svgText: string) {
 
   fixSvgForXmlSerializer(svgElement!);
   return svgElement!.outerHTML;
-
 }
+
+// Function to encode PlantUML text in modified base64 (PlantUML server)
+// Source: https://plantuml.com/text-encoding
+function encodePlantUML(text?: string): string {
+    // If the text is undefined or empty, show a default diagram
+    if (!text || typeof text !== "string" || text.trim() === "") {
+        return "SyfFKj2rKt3CoKnELR1Io4ZDoSa70000" // welcome diagram PlantUML
+    }
+    // Normalize line endings and remove any backticks
+    let src = text.replace(/\r\n?/g, "\n").replace(/^```[a-zA-Z]*\n?|```$/gm, "").trim()
+    if (!/^@startuml/i.test(src)) {
+        src = `@startuml\n${src}`
+    }
+    if (!/@enduml\s*$/i.test(src)) {
+        src = `${src}\n@enduml`
+    }
+    //const deflate = new Deflate();
+    const encode64 = (data: Uint8Array) => {
+        const tbl = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+        let r = ""
+        let i = 0
+        while (i < data.length) {
+            const b1 = data[i++]
+            const b2 = i < data.length ? data[i++] : 0
+            const b3 = i < data.length ? data[i++] : 0
+            const c1 = b1! >> 2
+            const c2 = ((b1! & 0x3) << 4) | (b2! >> 4)
+            const c3 = ((b2! & 0xf) << 2) | (b3! >> 6)
+            const c4 = b3! & 0x3f
+            r += tbl.charAt(c1) + tbl.charAt(c2) + tbl.charAt(c3) + tbl.charAt(c4)
+        }
+        return r
+    }
+    const utf8 = new TextEncoder().encode(src)
+    const compressed = deflate(utf8, { level: 9, raw: true })
+    return encode64(compressed)
+}
+
 export interface ObsidianFlavoredMarkdownOptions {
   /**
    * How remark-obsidian parses Markdown. `legacy` (default) parses as Obsidian does (its
@@ -219,6 +258,7 @@ export interface ObsidianFlavoredMarkdownOptions {
   wikilinks: boolean;
   callouts: boolean;
   mermaid: boolean;
+  plantuml: boolean;
   diagramRenderer: DiagramRenderer;
   parseTags: boolean;
   parseBlockReferences: boolean;
@@ -261,6 +301,7 @@ const defaultOptions: ObsidianFlavoredMarkdownOptions = {
   wikilinks: true,
   callouts: true,
   mermaid: true,
+  plantuml: true,
   diagramRenderer: "pele",
   parseTags: true,
   parseBlockReferences: true,
@@ -350,6 +391,11 @@ const wikilinkImageEmbedRegex = new RegExp(
 const markdownImageSizeRegex = /^(?<alt>.*?)\|\s*(?<width>\d+)(?:x(?<height>\d+))?\s*$/;
 
 const imageExtensions = [".jxl", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".avif", ".svg"];
+
+async function getPlantumlSvg(url:string) {
+  const rep = await fetch(url)
+  return rep.text()
+}
 
 /**
  * Obsidian's image embed: the image in `<span class="internal-embed media-embed image-embed
@@ -699,8 +745,8 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                     // Read svg file
                     const filePath = ctx.argv.directory + '/' + fp
                     let svgText = fs.readFileSync(filePath, "utf8");
-                    console.log(filePath);
-                    console.log(svgText);
+                    //console.log(filePath);
+                    //console.log(svgText);
                     if (svgText && width) {
 							        svgText = setSvgWidth(svgText, width);
 						        } else {
@@ -1069,6 +1115,40 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
             });
           };
         });
+      }
+      if (opts.plantuml) {
+        plugins.push(() => {
+          return async (tree: Root, _file) => {
+            
+            interface NodePos { node: Code, index: number, parent: UnistParent }
+            const plantuml_node: NodePos[] = []
+            visit(tree, "code", (node: Code, index, parent) => {
+              
+              if (parent && index != undefined && node.lang === "plantuml-svg") {
+                
+                plantuml_node.push({ node: node, index: index, parent: parent })
+                return SKIP
+                
+              }
+            })
+            
+            for (const anode of plantuml_node) {
+              
+              const encoded = encodePlantUML(anode.node.value)
+              const url = "https://www.plantuml.com/plantuml/svg/" + encoded
+              
+              const svg = await getPlantumlSvg(url)
+              //console.log(svg)   
+              //console.log('HELLO ')
+              
+              const newNode: Html = {
+                type: "html",
+                value: svg, 
+              }
+              anode.parent.children.splice(anode.index, 1, newNode)
+            }
+          }
+        })
       }
 
       return plugins;
