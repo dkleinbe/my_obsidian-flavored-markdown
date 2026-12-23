@@ -195,41 +195,69 @@ function removeSvgSize(svgText: string) {
   return svgElement!.outerHTML;
 }
 
+
+function convertPlantUMLLinks(text: string): string {
+
+  const linkedFileRegex = /\[\[(.+?)\]\]/g;
+  const linkedFileMatches = text.matchAll(linkedFileRegex);
+  
+  if (linkedFileMatches) {
+    for (const linkMatch of linkedFileMatches) {
+      if (linkMatch[1]) {
+        const [linkedFileName, linkDisplayName] =
+        linkMatch[1].split("|");
+        
+        text = text.replace(
+          linkMatch[1],
+          encodeURI(linkedFileName!) +
+          " {" +
+          linkedFileName +
+          "} " +
+          (linkDisplayName
+            ? linkDisplayName
+            : linkedFileName),
+          );
+      } 
+    }
+  }
+
+  return text;
+}
 // Function to encode PlantUML text in modified base64 (PlantUML server)
 // Source: https://plantuml.com/text-encoding
 function encodePlantUML(text?: string): string {
-    // If the text is undefined or empty, show a default diagram
-    if (!text || typeof text !== "string" || text.trim() === "") {
-        return "SyfFKj2rKt3CoKnELR1Io4ZDoSa70000" // welcome diagram PlantUML
+  // If the text is undefined or empty, show a default diagram
+  if (!text || typeof text !== "string" || text.trim() === "") {
+    return "SyfFKj2rKt3CoKnELR1Io4ZDoSa70000" // welcome diagram PlantUML
+  }
+  // Normalize line endings and remove any backticks
+  let src = convertPlantUMLLinks(text).replace(/\r\n?/g, "\n").replace(/^```[a-zA-Z]*\n?|```$/gm, "").trim()
+  if (!/^@startuml/i.test(src)) {
+    src = `@startuml\n${src}`
+  }
+  if (!/@enduml\s*$/i.test(src)) {
+    src = `${src}\n@enduml`
+  }
+  //const deflate = new Deflate();
+  const encode64 = (data: Uint8Array) => {
+    const tbl = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+    let r = ""
+    let i = 0
+    while (i < data.length) {
+      const b1 = data[i++]
+      const b2 = i < data.length ? data[i++] : 0
+      const b3 = i < data.length ? data[i++] : 0
+      const c1 = b1! >> 2
+      const c2 = ((b1! & 0x3) << 4) | (b2! >> 4)
+      const c3 = ((b2! & 0xf) << 2) | (b3! >> 6)
+      const c4 = b3! & 0x3f
+      r += tbl.charAt(c1) + tbl.charAt(c2) + tbl.charAt(c3) + tbl.charAt(c4)
     }
-    // Normalize line endings and remove any backticks
-    let src = text.replace(/\r\n?/g, "\n").replace(/^```[a-zA-Z]*\n?|```$/gm, "").trim()
-    if (!/^@startuml/i.test(src)) {
-        src = `@startuml\n${src}`
-    }
-    if (!/@enduml\s*$/i.test(src)) {
-        src = `${src}\n@enduml`
-    }
-    //const deflate = new Deflate();
-    const encode64 = (data: Uint8Array) => {
-        const tbl = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
-        let r = ""
-        let i = 0
-        while (i < data.length) {
-            const b1 = data[i++]
-            const b2 = i < data.length ? data[i++] : 0
-            const b3 = i < data.length ? data[i++] : 0
-            const c1 = b1! >> 2
-            const c2 = ((b1! & 0x3) << 4) | (b2! >> 4)
-            const c3 = ((b2! & 0xf) << 2) | (b3! >> 6)
-            const c4 = b3! & 0x3f
-            r += tbl.charAt(c1) + tbl.charAt(c2) + tbl.charAt(c3) + tbl.charAt(c4)
-        }
-        return r
-    }
-    const utf8 = new TextEncoder().encode(src)
-    const compressed = deflate(utf8, { level: 9, raw: true })
-    return encode64(compressed)
+    return r
+  }
+  const utf8 = new TextEncoder().encode(src)
+  const compressed = deflate(utf8, { level: 9, raw: true })
+  return encode64(compressed)
 }
 
 export interface ObsidianFlavoredMarkdownOptions {
