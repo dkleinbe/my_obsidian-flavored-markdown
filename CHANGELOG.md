@@ -1,5 +1,53 @@
 # Changelog
 
+## 2.6.3
+
+### Patch Changes
+
+- f2cd018: Loose list items keep their bullet on the first line in Firefox. The empty `span.list-bullet` (Obsidian's bullet markup) is floated, as Obsidian floats it; unfloated, it made an empty line before the item's paragraph that Firefox put the bullet on.
+
+## 2.6.2
+
+### Patch Changes
+
+- 434c225: Mermaid diagrams, collapsible callouts, heading/list folding and task checkboxes now work inside Quartz's popover previews (Quartz 5.6+). Previews show a task list's saved state read-only, and the page's own checkboxes no longer count those of previews.
+
+## 2.6.1
+
+### Patch Changes
+
+- a77fd4c: Items of a loose task list (blank lines between the items) get `data-task` and `is-checked` like those of a tight list, so Obsidian themes style their checkboxes (also alternate ones like `[?]`) and done tasks the same way (rehype-obsidian 1.6.3).
+
+## 2.6.0
+
+### Minor Changes
+
+- 7b2fcf4: Mermaid diagrams render on sites built with Quartz's `--offline` (5.6+), opened from disk without a network: Pele's classic build is shipped with offline builds and loaded with a `<script>`, and the `mermaid` renderer loads Mermaid's classic build, which Quartz bundles.
+
+## 2.5.9
+
+### Patch Changes
+
+- 2199ea2: Builds use less CPU (about 2–6%): callout title bars, media and PDF embeds and missing-attachment notices are built as elements instead of raw HTML, so a page without raw HTML (written in the note, or a note embed) is no longer re-parsed by rehype-raw. The pages are the same, except that whitespace between table rows stays inside the table instead of collecting before it.
+
+## 2.5.8
+
+### Patch Changes
+
+- da49bcd: Built with `@quartz-community/remark-obsidian` 2.3.0 (was 2.2.4) and `@quartz-community/rehype-obsidian` 1.6.2 (was 1.6.0), which this plugin bundles:
+
+  - A callout marker followed by a no-break space or another Unicode space makes a callout, as in Obsidian.
+  - Under `preset: strict`, callouts read as Obsidian reads them in more cases: inside an indented list item or footnote, with a fenced code block or a footnote in the body, a marker followed only by spaces (the type becomes the title), a `%%` comment in a title.
+  - A callout's metadata (`[!note|wide]`) still reaches `data-callout-metadata`: remark-obsidian now gives it on its own, and the plugin reads it from there.
+  - A block identifier on its own line (`^id`) no longer leaves an empty paragraph behind.
+  - `rehype-obsidian` is about twice as fast.
+
+## 2.5.7
+
+### Patch Changes
+
+- fbcdfd5: Built with `@quartz-community/utils` 1.3.6 instead of 1.3.2. The plugin bundles utils, so this fix reaches it only now: a path ending in "undefined" keeps it, so a note named `JavaScript undefined` gets the slug `javascript-undefined` instead of `javascript-` (utils 1.3.3).
+
 ## 2.5.6
 
 ### Patch Changes

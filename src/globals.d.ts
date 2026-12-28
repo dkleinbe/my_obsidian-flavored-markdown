@@ -1,5 +1,6 @@
 interface Window {
-  addCleanup(callback: () => void): void;
-  /** Absolute URL of the site's static/ directory (Quartz 5.1+; undefined on older versions). */
-  quartzStaticUrl?: string;
+  /** Pele's classic build (pele/global), loaded in offline builds. */
+  pele?: { mount: typeof import("pele/core").mount };
+  /** Mermaid's classic build, loaded in offline builds. */
+  mermaid?: unknown;
 }
