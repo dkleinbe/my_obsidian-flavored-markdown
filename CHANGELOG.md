@@ -1,5 +1,11 @@
 # Changelog
 
+## 20.6.4
+
+### Patch Changes
+
+- Added svg inlined and plantuml initial support.
+
 ## 2.6.3
 
 ### Patch Changes
