@@ -29,7 +29,7 @@ import type {
   StaticAsset,
 } from "@quartz-community/types";
 import path from "path";
-import fs from "fs";
+import fs, { openSync } from "fs";
 import { createRequire } from "module";
 import remarkObsidian from "@quartz-community/remark-obsidian";
 import rehypeObsidian from "@quartz-community/rehype-obsidian";
@@ -43,6 +43,8 @@ import {
   capitalize,
 } from "@quartz-community/utils";
 import type { FilePath, FullSlug } from "@quartz-community/utils";
+// @ts-expect-error -- inline script import
+import minimalScript from "./scripts/minimal.inline";
 // @ts-expect-error -- inline script import
 import calloutScript from "./scripts/callout.inline";
 // @ts-expect-error -- inline script import
@@ -326,7 +328,8 @@ export interface ObsidianFlavoredMarkdownOptions {
   enableVideoEmbed: boolean;
   enableCheckbox: boolean;
   enableObsidianUri: boolean;
-  enableSvgAsObject: boolean;
+  enableSvgInlined: boolean;
+  minimalSettings?: string;
   /**
    * Embed a note, canvas or base written as a Markdown image (`![](note.md)`, `![](note)`,
    * `![alt](board.canvas)`) as Obsidian does: the same transclusion as `![[note]]`, instead of a
@@ -373,7 +376,7 @@ const defaultOptions: ObsidianFlavoredMarkdownOptions = {
   blockWrappers: true,
   foldHeadings: false,
   foldLists: false,
-  enableSvgAsObject: true,
+  enableSvgInlined: false,
 };
 
 const calloutMapping = {
@@ -871,7 +874,7 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
                   if (attachment && !hasAttachment(url)) {
                     const alias_ = wikilinkImageEmbedRegex.exec(alias ?? "")?.groups?.alt;
                     replacement = missingAttachment(fp, alias_ || fp);
-                  } else if (opts.enableSvgAsObject && ext === ".svg") { // old way to deal with svg's
+                  } else if (opts.enableSvgInlined && ext === ".svg") { // old way to deal with svg's
                     const match = wikilinkImageEmbedRegex.exec(alias ?? "");
                     const alt = match?.groups?.alt ?? "";
                     const width = match?.groups?.width ?? "auto";
@@ -1325,6 +1328,15 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<
           content: baseLayer(tagsStyle),
           inline: true,
         });
+      }
+
+      if (opts.minimalSettings) {
+        const settings = fs.readFileSync(opts.minimalSettings, "utf-8")
+        js.push({
+          script: "const settings = " +settings + '\n' + minimalScript,
+          loadTime: "beforeDOMReady",
+          contentType: "inline",
+        });      
       }
 
       if (opts.foldHeadings || opts.foldLists) {
